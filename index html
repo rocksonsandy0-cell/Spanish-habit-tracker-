@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spanish Habit</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #fff4e0; color: #222; display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 420px; padding: 20px; }
+  h1 { text-align: center; margin: 10px 0; }
+  .streak { text-align: center; font-size: 22px; background: #ffd166; border-radius: 14px; padding: 12px; margin-bottom: 16px; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.1); text-align: center; }
+  .progress { font-size: 14px; color: #777; margin-bottom: 8px; }
+  .word { font-size: 34px; font-weight: bold; margin: 14px 0 20px; }
+  button.opt { display: block; width: 100%; padding: 14px; margin: 8px 0; font-size: 18px; border: 2px solid #ddd; border-radius: 12px; background: #fafafa; }
+  button.opt.right { background: #b7f0b1; border-color: #4caf50; }
+  button.opt.wrong { background: #ffb3b3; border-color: #e53935; }
+  button.main { width: 100%; padding: 14px; font-size: 18px; border: none; border-radius: 12px; background: #ef476f; color: #fff; margin-top: 12px; }
+  .done { font-size: 20px; line-height: 1.5; }
+  .week { display: flex; justify-content: space-between; margin-top: 18px; }
+  .day { width: 12%; text-align: center; font-size: 12px; }
+  .dot { width: 100%; aspect-ratio: 1; border-radius: 50%; background: #ddd; margin-bottom: 4px; }
+  .dot.on { background: #4caf50; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>🇪🇸 Spanish Habit</h1>
+  <div class="streak" id="streak"></div>
+  <div class="card" id="card"></div>
+  <div class="week" id="week"></div>
+</div>
+
+<script>
+const WORDS = [
+  ["hola","hello"],["adiós","goodbye"],["gracias","thank you"],["por favor","please"],
+  ["agua","water"],["comida","food"],["casa","house"],["amigo","friend"],
+  ["familia","family"],["escuela","school"],["trabajo","work"],["libro","book"],
+  ["perro","dog"],["gato","cat"],["sol","sun"],["luna","moon"],
+  ["rojo","red"],["azul","blue"],["verde","green"],["grande","big"],
+  ["pequeño","small"],["feliz","happy"],["triste","sad"],["bueno","good"],
+  ["malo","bad"],["hoy","today"],["mañana","tomorrow"],["ayer","yesterday"],
+  ["noche","night"],["día","day"],["calle","street"],["ciudad","city"],
+  ["dinero","money"],["tiempo","time"],["vida","life"],["amor","love"],
+  ["mesa","table"],["silla","chair"],["puerta","door"],["ventana","window"],
+  ["leche","milk"],["pan","bread"],["manzana","apple"],["pollo","chicken"],
+  ["cabeza","head"],["mano","hand"],["ojo","eye"],["corazón","heart"],
+  ["lunes","Monday"],["martes","Tuesday"],["viernes","Friday"],["domingo","Sunday"]
+];
+const PER_DAY = 5;
+
+function todayStr(d = new Date()) {
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function load() {
+  try { return JSON.parse(localStorage.getItem("spanishHabit")) || { days: [] }; }
+  catch (e) { return { days: [] }; }
+}
+function save(s) { localStorage.setItem("spanishHabit", JSON.stringify(s)); }
+
+let state = load();
+
+function calcStreak() {
+  let streak = 0;
+  const d = new Date();
+  if (!state.days.includes(todayStr(d))) d.setDate(d.getDate() - 1);
+  while (state.days.includes(todayStr(d))) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+// Same 5 words all day long, based on the date
+function seededRandom(seed) {
+  return function() {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+}
+function todaysWords() {
+  const t = todayStr();
+  let seed = 0;
+  for (const c of t) seed += c.charCodeAt(0) * 7;
+  const rnd = seededRandom(seed);
+  const pool = WORDS.slice();
+  const picked = [];
+  while (picked.length < PER_DAY) {
+    picked.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  }
+  return picked;
+}
+
+let quiz = null;
+function startQuiz() {
+  quiz = { words: todaysWords(), index: 0, score: 0, answered: false };
+  render();
+}
+
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function render() {
+  const streak = calcStreak();
+  document.getElementById("streak").textContent = "🔥 " + streak + (streak === 1 ? " day streak" : " day streak");
+  renderWeek();
+  const card = document.getElementById("card");
+  const doneToday = state.days.includes(todayStr());
+
+  if (!quiz) {
+    if (doneToday) {
+      card.innerHTML = '<div class="done">✅ Today is done!<br>Come back tomorrow to keep your streak.</div><button class="main" id="again">Practice again</button>';
+      document.getElementById("again").onclick = startQuiz;
+    } else {
+      card.innerHTML = '<div class="done">Ready for today\'s ' + PER_DAY + ' words?</div><button class="main" id="go">Start</button>';
+      document.getElementById("go").onclick = startQuiz;
+    }
+    return;
+  }
+
+  if (quiz.index >= quiz.words.length) {
+    if (!state.days.includes(todayStr())) {
+      state.days.push(todayStr());
+      save(state);
+    }
+    const s = calcStreak();
+    document.getElementById("streak").textContent = "🔥 " + s + " day streak";
+    renderWeek();
+    card.innerHTML = '<div class="done">🎉 Done!<br>You got ' + quiz.score + ' out of ' + quiz.words.length + '.<br>Today is checked off.</div><button class="main" id="fin">Finish</button>';
+    document.getElementById("fin").onclick = function() { quiz = null; render(); };
+    return;
+  }
+
+  const [es, en] = quiz.words[quiz.index];
+  const wrongs = shuffle(WORDS.filter(w => w[1] !== en)).slice(0, 3).map(w => w[1]);
+  const options = shuffle([en].concat(wrongs));
+  card.innerHTML = '<div class="progress">Word ' + (quiz.index + 1) + ' of ' + quiz.words.length + '</div><div class="word">' + es + '</div><div id="opts"></div>';
+  const box = document.getElementById("opts");
+  quiz.answered = false;
+  options.forEach(function(opt) {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.textContent = opt;
+    b.onclick = function() {
+      if (quiz.answered) return;
+      quiz.answered = true;
+      if (opt === en) { b.classList.add("right"); quiz.score++; }
+      else {
+        b.classList.add("wrong");
+        Array.from(box.children).forEach(function(x) { if (x.textContent === en) x.classList.add("right"); });
+      }
+      setTimeout(function() { quiz.index++; render(); }, 1000);
+    };
+    box.appendChild(b);
+  });
+}
+
+function renderWeek() {
+  const names = ["S","M","T","W","T","F","S"];
+  const wk = document.getElementById("week");
+  wk.innerHTML = "";
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const on = state.days.includes(todayStr(d));
+    const el = document.createElement("div");
+    el.className = "day";
+    el.innerHTML = '<div class="dot ' + (on ? "on" : "") + '"></div>' + names[d.getDay()];
+    wk.appendChild(el);
+  }
+}
+
+render();
+</script>
+</body>
+</html>
